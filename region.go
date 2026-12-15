@@ -5,7 +5,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/AsanoRin/go-regional/money"
+	"github.com/betacats/go-regional/money"
 )
 
 // Region 按值传递。Locale 只用于展示，不决定门店日期或结算币种。

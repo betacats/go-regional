@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	regional "github.com/AsanoRin/go-regional"
-	"github.com/AsanoRin/go-regional/locale"
-	"github.com/AsanoRin/go-regional/money"
+	regional "github.com/betacats/go-regional"
+	"github.com/betacats/go-regional/locale"
+	"github.com/betacats/go-regional/money"
 )
 
 // Settings 由业务入口从可信的员工和门店数据中提供。

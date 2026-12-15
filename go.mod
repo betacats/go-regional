@@ -1,4 +1,4 @@
-module github.com/AsanoRin/go-regional
+module github.com/betacats/go-regional
 
 go 1.26
 

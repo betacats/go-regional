@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/AsanoRin/go-regional/money"
+	"github.com/betacats/go-regional/money"
 	"github.com/shopspring/decimal"
 )
 

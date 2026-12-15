@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"time"
 
-	regional "github.com/AsanoRin/go-regional"
-	"github.com/AsanoRin/go-regional/locale"
-	"github.com/AsanoRin/go-regional/money"
+	regional "github.com/betacats/go-regional"
+	"github.com/betacats/go-regional/locale"
+	"github.com/betacats/go-regional/money"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 )

@@ -1,6 +1,6 @@
 # go-regional
 
-Go 1.26 公共库，模块路径为 `github.com/AsanoRin/go-regional`。根包名为 `regional`。
+Go 1.26 公共库，模块路径为 `github.com/betacats/go-regional`。根包名为 `regional`。
 请求入口选择展示语言，门店提供时区和币种。业务代码显式使用日期、金额和翻译函数。
 
 ## 在服务中使用
