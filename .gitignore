@@ -1,0 +1,64 @@
+# Binaries for programs and plugins
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Test binary, built with `go test -c`
+*.test
+*.history
+__debug_bin*
+assay.json
+# Output of the go coverage tool, specifically when used with LiteIDE
+*.out
+*tmp
+# Dependency directories (remove the comment below to include it)
+# vendor/
+.postman
+postman
+*.qoder
+*.vscode
+*cache
+*.kiro
+*.gitlab
+*.idea
+.DS_Store
+*.postman_collection.json
+.superpowers
+*log
+project_rule.md
+*planning
+
+# husky # 
+package-lock.json
+package.json
+.husky/
+pnpm-lock.yaml
+-v/
+node_modules/
+*.planning
+nacos.yaml
+main-api.yaml
+.envrc
+
+protodep.lock
+protodep*
+
+
+.gitattributes
+go_build_api_pet
+.qoder
+*.github
+prompt.md
+tmp.json
+.DS_Store
+
+CONTEXT.md
+docs
+.gitnexus
+CLAUDE.md
+.claude/
+doc/v1/alipay/huabei_installment.md
+
+doc/printer.md
