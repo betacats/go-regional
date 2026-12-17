@@ -29,9 +29,14 @@ func (p *probe) Check(ctx context.Context, _ *pb.HealthCheckRequest) (*pb.Health
 	return &pb.HealthCheckResponse{}, nil
 }
 
+func (p *probe) Watch(_ *pb.HealthCheckRequest, stream pb.Health_WatchServer) error {
+	p.seen <- regional.FromContext(stream.Context())
+	return stream.Send(&pb.HealthCheckResponse{})
+}
+
 func TestHTTPToGRPC(t *testing.T) {
 	listener := bufconn.Listen(1024 * 1024)
-	server := grpc.NewServer(grpc.UnaryInterceptor(regionalgrpc.UnaryServerInterceptor))
+	server := grpc.NewServer(grpc.StreamInterceptor(regionalgrpc.StreamServerInterceptor), grpc.UnaryInterceptor(regionalgrpc.UnaryServerInterceptor))
 	service := &probe{seen: make(chan regional.Region, 2)}
 	pb.RegisterHealthServer(server, service)
 	go server.Serve(listener)
@@ -42,6 +47,7 @@ func TestHTTPToGRPC(t *testing.T) {
 			return listener.DialContext(ctx)
 		}),
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithStreamInterceptor(regionalgrpc.StreamClientInterceptor),
 		grpc.WithUnaryInterceptor(regionalgrpc.UnaryClientInterceptor))
 	if err != nil {
 		t.Fatal(err)
@@ -59,10 +65,15 @@ func TestHTTPToGRPC(t *testing.T) {
 	}
 	middleware := regionalhttp.Middleware(func(*http.Request, string) regionalhttp.Settings { return settings })
 	handler := middleware(func(_ http.ResponseWriter, r *http.Request) {
-		for _, ctx := range []context.Context{regionalgrpc.WithoutLanguage(r.Context()), r.Context()} {
-			if _, err := client.Check(ctx, &pb.HealthCheckRequest{}); err != nil {
-				t.Fatal(err)
-			}
+		if _, err := client.Check(r.Context(), &pb.HealthCheckRequest{}); err != nil {
+			t.Fatal(err)
+		}
+		stream, err := client.Watch(r.Context(), &pb.HealthCheckRequest{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := stream.Recv(); err != nil {
+			t.Fatal(err)
 		}
 	})
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
@@ -71,7 +82,8 @@ func TestHTTPToGRPC(t *testing.T) {
 	req.Header.Set("Accept-Language", "zh-TW")
 	handler(httptest.NewRecorder(), req)
 
-	for _, want := range []string{"", "zh-Hant"} {
+	for range 2 {
+		const want = "zh-Hant"
 		got := <-service.seen
 		if got.Locale != want || got.ShopLocale != "ja" || got.Timezone.String() != "Asia/Tokyo" || got.Currency != settings.Currency {
 			t.Fatalf("RPC got %+v, want locale %q and shop settings %+v", got, want, settings)

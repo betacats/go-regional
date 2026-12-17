@@ -59,17 +59,13 @@ func TestMultiHop(t *testing.T) {
 	}
 }
 
-func TestRawAndExplicitOverrides(t *testing.T) {
+func TestExplicitOverrides(t *testing.T) {
 	ctx := regional.WithContext(context.Background(), regional.Region{
 		Locale: "ja", ShopLocale: "en", Timezone: time.UTC,
 		Currency: money.Currency{Code: "SGD", Symbol: "S$", MinorUnitDigits: 2},
 	})
 	ctx = metadata.AppendToOutgoingContext(ctx, "lang", "ko", "currency-code", "JPY",
 		"currency-symbol", "%C2%A5", "currency-minor-units", "0")
-	raw := regional.FromContext(hop(t, hop(t, WithoutLanguage(ctx))))
-	if raw.Locale != "" || raw.ShopLocale != "en" || raw.Timezone != time.UTC || raw.Currency.Code != "JPY" {
-		t.Errorf("raw read = %+v", raw)
-	}
 	display := regional.FromContext(hop(t, ctx))
 	if display.Locale != "ko" || display.Currency != (money.Currency{Code: "JPY", Symbol: "¥"}) {
 		t.Errorf("explicit overrides lost: %+v", display)
@@ -84,5 +80,12 @@ func TestUnknownMetadata(t *testing.T) {
 		"lang", "ja", "lang", "en", "shop-timezone", "Local", "currency-code", "SGD", "currency-minor-units", "invalid")
 	if got := regional.FromContext(hop(t, ctx)); got != (regional.Region{}) {
 		t.Errorf("unexpected inferred settings %+v", got)
+	}
+}
+
+func TestBackground(t *testing.T) {
+	md, _ := metadata.FromIncomingContext(hop(t, context.Background()))
+	if len(md) != 0 {
+		t.Fatalf("unexpected background metadata %v", md)
 	}
 }

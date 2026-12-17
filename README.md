@@ -21,9 +21,8 @@ title := i18n.Text(region.Locale, labels["report.total"], "合计")
 ## 接入顺序
 
 1. 在认证之后挂载 `transport/http` 的 `regionalhttp.Middleware`。回调读取可信门店配置，只有请求头没有可用语言时才需要查询员工偏好。运营后台如需固定中文，可直接调用 `regional.WithContext` 设置 `Locale`。
-2. 在内部一元 RPC 服务端挂载 `regionalgrpc.UnaryServerInterceptor`。服务端只恢复随请求传来的属性，未携带语言时保留原文。
-3. 启用客户端拦截器前，检查需要原文的写入、校验、历史快照以及跨店调用。原文调用使用 `regionalgrpc.WithoutLanguage(ctx)`。仅删除 outgoing Metadata 的 `lang` 会被拦截器重新补上。
-4. 在已核对的客户端挂载 `regionalgrpc.UnaryClientInterceptor`。普通展示调用直接使用原有 ctx。医院、门店编号和权限校验仍由业务服务管理。跨店请求由调用方明确提供目标门店环境。
+2. 在服务端挂载 `regionalgrpc.UnaryServerInterceptor` 和 `regionalgrpc.StreamServerInterceptor`，在客户端挂载 `regionalgrpc.UnaryClientInterceptor` 和 `regionalgrpc.StreamClientInterceptor`。
+3. 业务使用原始名称写入和匹配，使用展示名称返回页面。院店编号和权限由业务管理。需要按接收人语言展示时，复制 Region 后修改 Locale 并使用 `regional.WithContext`。
 
 ```go
 // 示例中的 shop 来自已认证的门店配置。employeeLocale 由接入服务实现。
@@ -54,7 +53,7 @@ middleware := regionalhttp.Middleware(func(r *http.Request, requestLocale string
 
 `regional.FromContext` 未注入时返回零值。无门店请求可以只设置语言。门店日期和金额计算前，由接入方保证配置完整。结算以可信门店或订单数据为准。
 
-一元 RPC 沿用 `lang`、`shop-timezone`、`currency-code`、`currency-symbol`、`currency-minor-units`，增加 `shop-locale` 表示门店默认语言。符号按 URL 路径段转义。显式传递的币种信息整体优先，覆盖时请提供完整三项。原文模式只清除展示语言，保留门店默认语言。
+一元和流式 RPC 沿用 `lang`、`shop-timezone`、`currency-code`、`currency-symbol`、`currency-minor-units`，增加 `shop-locale` 表示门店默认语言。符号按 URL 路径段转义。显式传递的币种信息整体优先，覆盖时请提供完整三项。缺失或非法的语言解析为空。
 
 ## 金额结算
 

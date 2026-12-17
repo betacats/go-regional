@@ -1,4 +1,4 @@
-// Package regionalgrpc 负责可信内部一元 RPC 的国际化信息传递。门店身份及授权由业务层处理。
+// Package regionalgrpc 负责可信内部一元和流式 RPC 的国际化信息传递。门店身份及授权由业务层处理。
 package regionalgrpc
 
 import (
@@ -23,17 +23,17 @@ const (
 	currencyDigits = "currency-minor-units"
 )
 
-// WithoutLanguage 用于必须读取原始保存值的调用，不影响父请求和其他门店属性。
-func WithoutLanguage(ctx context.Context) context.Context {
-	region := regional.FromContext(ctx)
-	region.Locale = ""
-	md, _ := metadata.FromOutgoingContext(ctx)
-	md.Delete(lang)
-	return metadata.NewOutgoingContext(regional.WithContext(ctx, region), md)
-}
-
 // UnaryClientInterceptor 保留调用方已显式指定的元数据。币种三项作为一组传递，避免混用。
 func UnaryClientInterceptor(ctx context.Context, method string, req, reply any, cc *grpc.ClientConn, invoke grpc.UnaryInvoker, opts ...grpc.CallOption) error {
+	return invoke(outgoingContext(ctx), method, req, reply, cc, opts...)
+}
+
+// StreamClientInterceptor 和一元调用使用同一套区域信息编码。
+func StreamClientInterceptor(ctx context.Context, desc *grpc.StreamDesc, cc *grpc.ClientConn, method string, streamer grpc.Streamer, opts ...grpc.CallOption) (grpc.ClientStream, error) {
+	return streamer(outgoingContext(ctx), desc, cc, method, opts...)
+}
+
+func outgoingContext(ctx context.Context) context.Context {
 	r := regional.FromContext(ctx)
 	md, _ := metadata.FromOutgoingContext(ctx)
 	if md == nil {
@@ -54,11 +54,27 @@ func UnaryClientInterceptor(ctx context.Context, method string, req, reply any, 
 		md.Set(currencySymbol, url.PathEscape(r.Currency.Symbol))
 		md.Set(currencyDigits, strconv.Itoa(int(r.Currency.MinorUnitDigits)))
 	}
-	return invoke(metadata.NewOutgoingContext(ctx, md), method, req, reply, cc, opts...)
+	return metadata.NewOutgoingContext(ctx, md)
 }
 
 // UnaryServerInterceptor 恢复本次调用环境。没有 lang 时保持原文模式，不做二次语言选择。
 func UnaryServerInterceptor(ctx context.Context, req any, _ *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
+	return handler(incomingContext(ctx), req)
+}
+
+type regionalStream struct {
+	grpc.ServerStream
+	ctx context.Context
+}
+
+func (s *regionalStream) Context() context.Context { return s.ctx }
+
+// StreamServerInterceptor 仅替换本次流的上下文，保留原有消息收发和取消语义。
+func StreamServerInterceptor(srv any, stream grpc.ServerStream, _ *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
+	return handler(srv, &regionalStream{ServerStream: stream, ctx: incomingContext(stream.Context())})
+}
+
+func incomingContext(ctx context.Context) context.Context {
 	md, _ := metadata.FromIncomingContext(ctx)
 	r := regional.Region{
 		Locale:     languageValue(md, lang),
@@ -73,7 +89,7 @@ func UnaryServerInterceptor(ctx context.Context, req any, _ *grpc.UnaryServerInf
 		symbol, _ := url.PathUnescape(value(md, currencySymbol))
 		r.Currency = money.Currency{Code: code, Symbol: symbol, MinorUnitDigits: int32(digits)}
 	}
-	return handler(regional.WithContext(ctx, r), req)
+	return regional.WithContext(ctx, r)
 }
 
 func value(md metadata.MD, key string) string {
